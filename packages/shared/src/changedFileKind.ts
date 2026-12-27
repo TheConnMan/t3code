@@ -190,7 +190,7 @@ export function classifyChangedFile(path: string): ChangedFileKind {
   )
     return "tests";
   // After mocks and tests, so a snapshot in a fixture folder stays test support.
-  if (MIGRATION_SNAPSHOT_PATH.test(path)) return "generated";
+  if (MIGRATION_SNAPSHOT_PATH.test(path)) return "code";
   if (ROOM_SCHEMA_PATH.test(path)) return "generated";
   if (
     (DOCS_NAME.test(name) || LICENSE_VARIANT_NAME.test(name)) &&
