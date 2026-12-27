@@ -1,0 +1,65 @@
+name: Cold CI Proof (packages/shared)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sfci-cold-proof-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-shared:
+    name: Test packages/shared
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - name: Setup Vite+ and dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/shared... --filter=@t3tools/monorepo
+
+      - name: Print runtime versions
+        run: |
+          node -v
+          vp --version
+          which tsc || ls -la node_modules/.bin/tsc || true
+
+      - name: Run full packages/shared test suite
+        working-directory: packages/shared
+        run: vp test run --config ../../vite.config.ts --dir .
+
+  typecheck-shared:
+    name: Typecheck packages/shared
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - name: Setup Vite+ and dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/shared... --filter=@t3tools/monorepo
+          save-pnpm-store: false
+
+      - name: Run full packages/shared typecheck
+        run: |
+          if [ -x node_modules/.bin/tsc ]; then
+            node_modules/.bin/tsc --noEmit -p packages/shared/tsconfig.json
+          else
+            vp exec tsc --noEmit -p packages/shared/tsconfig.json
+          fi
