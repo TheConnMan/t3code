@@ -160,10 +160,12 @@ function isCppTest(name: string, lowerCaseDirs: ReadonlyArray<string>): boolean 
 export function classifyChangedFile(path: string): ChangedFileKind {
   const segments = path.split("/");
   const name = segments.pop() ?? "";
+  if (name.length === 0) return "code";
+  const lowerName = name.toLowerCase();
   const dirs = segments.map((segment) => segment.toLowerCase());
   const inDir = (set: ReadonlySet<string>) => dirs.some((dir) => set.has(dir));
   if (
-    GENERATED_FILES.has(name.toLowerCase()) ||
+    GENERATED_FILES.has(lowerName) ||
     GENERATED_NAME.test(name) ||
     name === "wire_gen.go" ||
     inDir(GENERATED_DIRS)
