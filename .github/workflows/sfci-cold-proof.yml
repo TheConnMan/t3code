@@ -24,7 +24,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 20
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Setup Vite+ and dependencies
         uses: ./.github/actions/setup-ci-deps
@@ -33,12 +34,12 @@ jobs:
 
       - name: Run sfci tests (record on main/merge_group, select on PR)
         id: sfci
-        uses: TheConnMan/sfci@460b5baf01538b38b52c4c941b423f01053d11ec
+        uses: TheConnMan/sfci@v1
         with:
           mode: auto
           language: vitest
           scope: packages/shared
-          cache-key-prefix: sfci-t3code-v4
+          cache-key-prefix: sfci-t3code-v5
           vitest-config: ../../vite.config.ts
           hmac-key: ${{ secrets.SFCI_HMAC_KEY || 't3code-public-demo-hmac' }}
 
@@ -61,7 +62,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 20
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Setup Vite+ and dependencies
         uses: ./.github/actions/setup-ci-deps
@@ -95,10 +97,74 @@ jobs:
           SFCI_DIR="$RUNNER_TEMP/sfci-tool"
           git init -q "$SFCI_DIR"
           git -C "$SFCI_DIR" remote add origin https://github.com/TheConnMan/sfci.git
-          git -C "$SFCI_DIR" fetch --depth=1 origin 460b5baf01538b38b52c4c941b423f01053d11ec
+          git -C "$SFCI_DIR" fetch --depth=1 origin refs/tags/v1
           git -C "$SFCI_DIR" checkout --detach FETCH_HEAD
           npm --prefix "$SFCI_DIR" ci --omit=dev --no-audit --no-fund
           T0="$(node -e 'console.log(Date.now())')"
           node "$SFCI_DIR/src/lint-entry.ts" --tool tsc --base "${{ github.event.pull_request.base.sha }}" --scope packages/shared
           T1="$(node -e 'console.log(Date.now())')"
           echo "sfci-lint-ms=$((T1 - T0))"
+
+  baseline-test-shared:
+    name: Baseline test packages/shared (no sfci)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Setup Vite+ and dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/shared... --filter=@t3tools/monorepo
+          save-pnpm-store: false
+
+      - name: Run baseline tests (plain vitest, no sfci)
+        run: |
+          cd packages/shared
+          T0="$(node -e 'console.log(Date.now())')"
+          vp test run --config ../../vite.config.ts --dir . 2>&1 | tee "$RUNNER_TEMP/baseline-vitest.log"
+          T1="$(node -e 'console.log(Date.now())')"
+          echo "baseline-vitest-ms=$((T1 - T0))"
+          grep -E "Test Files|Tests " "$RUNNER_TEMP/baseline-vitest.log" || true
+
+  baseline-typecheck-shared:
+    name: Baseline typecheck packages/shared (no sfci)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Setup Vite+ and dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/shared... --filter=@t3tools/monorepo
+          save-pnpm-store: false
+
+      - name: Expose installed tsc binary
+        run: |
+          TSC_BIN="$(find node_modules/.pnpm -path '*/node_modules/typescript/bin/tsc' -type f | head -n 1)"
+          if [ -z "$TSC_BIN" ]; then
+            echo "tsc binary not found in pnpm store" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/sfci-bin"
+          ln -sf "$PWD/$TSC_BIN" "$RUNNER_TEMP/sfci-bin/tsc"
+          echo "$RUNNER_TEMP/sfci-bin" >> "$GITHUB_PATH"
+          "$PWD/$TSC_BIN" --version
+
+      - name: Run baseline full packages/shared typecheck (no sfci)
+        run: |
+          T0="$(node -e 'console.log(Date.now())')"
+          tsc --noEmit -p packages/shared/tsconfig.json
+          T1="$(node -e 'console.log(Date.now())')"
+          echo "baseline-tsc-ms=$((T1 - T0))"
