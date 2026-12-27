@@ -30,12 +30,6 @@ jobs:
         with:
           install-args: --filter=@t3tools/shared... --filter=@t3tools/monorepo
 
-      - name: Print runtime versions
-        run: |
-          node -v
-          vp --version
-          which tsc || ls -la node_modules/.bin/tsc || true
-
       - name: Run full packages/shared test suite
         working-directory: packages/shared
         run: vp test run --config ../../vite.config.ts --dir .
@@ -56,10 +50,17 @@ jobs:
           install-args: --filter=@t3tools/shared... --filter=@t3tools/monorepo
           save-pnpm-store: false
 
-      - name: Run full packages/shared typecheck
+      - name: Expose installed tsc binary
         run: |
-          if [ -x node_modules/.bin/tsc ]; then
-            node_modules/.bin/tsc --noEmit -p packages/shared/tsconfig.json
-          else
-            vp exec tsc --noEmit -p packages/shared/tsconfig.json
+          TSC_BIN="$(find node_modules/.pnpm -path '*/node_modules/typescript/bin/tsc' -type f | head -n 1)"
+          if [ -z "$TSC_BIN" ]; then
+            echo "tsc binary not found in pnpm store" >&2
+            exit 1
           fi
+          mkdir -p "$RUNNER_TEMP/sfci-bin"
+          ln -sf "$PWD/$TSC_BIN" "$RUNNER_TEMP/sfci-bin/tsc"
+          echo "$RUNNER_TEMP/sfci-bin" >> "$GITHUB_PATH"
+          "$PWD/$TSC_BIN" --version
+
+      - name: Run full packages/shared typecheck
+        run: tsc --noEmit -p packages/shared/tsconfig.json
