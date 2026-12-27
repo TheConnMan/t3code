@@ -33,12 +33,12 @@ jobs:
 
       - name: Run sfci tests (record on main/merge_group, select on PR)
         id: sfci
-        uses: TheConnMan/sfci@92788628727fb972e63fc9649e9c9188aef4f46f
+        uses: TheConnMan/sfci@9777be360d2ccca32b7988b10d2fbf920552c510
         with:
           mode: auto
           language: vitest
           scope: packages/shared
-          cache-key-prefix: sfci-t3code-v2
+          cache-key-prefix: sfci-t3code-v3
           vitest-config: ../../vite.config.ts
           hmac-key: ${{ secrets.SFCI_HMAC_KEY || 't3code-public-demo-hmac' }}
 
@@ -95,7 +95,7 @@ jobs:
           SFCI_DIR="$RUNNER_TEMP/sfci-tool"
           git init -q "$SFCI_DIR"
           git -C "$SFCI_DIR" remote add origin https://github.com/TheConnMan/sfci.git
-          git -C "$SFCI_DIR" fetch --depth=1 origin 92788628727fb972e63fc9649e9c9188aef4f46f
+          git -C "$SFCI_DIR" fetch --depth=1 origin 9777be360d2ccca32b7988b10d2fbf920552c510
           git -C "$SFCI_DIR" checkout --detach FETCH_HEAD
           npm --prefix "$SFCI_DIR" ci --omit=dev --no-audit --no-fund
           T0="$(node -e 'console.log(Date.now())')"
