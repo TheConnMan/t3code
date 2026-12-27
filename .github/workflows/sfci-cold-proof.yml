@@ -39,7 +39,7 @@ jobs:
           mode: auto
           language: vitest
           scope: packages/shared
-          cache-key-prefix: sfci-t3code-v5
+          cache-key-prefix: sfci-t3code-v6
           vitest-config: ../../vite.config.ts
           hmac-key: ${{ secrets.SFCI_HMAC_KEY || 't3code-public-demo-hmac' }}
 
